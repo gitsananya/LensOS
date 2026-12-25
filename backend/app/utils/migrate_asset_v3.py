@@ -1,9 +1,6 @@
 from sqlalchemy import text
 
-from app.core.database import engine
-
-
-def run_asset_v3_migration():
+def run_asset_v3_migration(connection):
     statements = [
         """
         ALTER TABLE assets
@@ -41,10 +38,9 @@ def run_asset_v3_migration():
         """,
         """
 ALTER TABLE assets
-ALTER COLUMN tags TYPE JSONB
+ALTER COLUMN tags TYPE JSONB USING to_jsonb(tags)
 """,
     ]
 
-    with engine.begin() as connection:
-        for statement in statements:
-            connection.execute(text(statement))
+    for statement in statements:
+        connection.execute(text(statement))

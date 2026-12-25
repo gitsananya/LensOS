@@ -1,6 +1,10 @@
 import React from 'react'
+import { useNavigate } from 'react-router-dom'
 
 function Navbar() {
+  const navigate = useNavigate()
+  const handleLoginClick = () => navigate('/login')
+  const handleSignupClick = () => navigate('/signup')
   return (
     <div>
       <nav className="flex justify-between items-center px-10 py-6">

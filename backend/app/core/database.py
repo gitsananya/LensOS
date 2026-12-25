@@ -1,5 +1,5 @@
 from decouple import config
-from sqlalchemy import create_engine
+from sqlalchemy import URL, create_engine
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
@@ -10,7 +10,10 @@ DB_PORT = config("DB_PORT")
 DB_NAME = config("DB_NAME")
 
 # SQLALCHEMY_DATABASE_URL = 'postgresql://user:password@localhost:5432/postgres'
-SQLALCHEMY_DATABASE_URL = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+SQLALCHEMY_DATABASE_URL = URL.create(
+    "postgresql", username=DB_USER, password=DB_PASSWORD, host=DB_HOST,
+    port=int(DB_PORT), database=DB_NAME,
+)
 
 engine = create_engine(SQLALCHEMY_DATABASE_URL)
 

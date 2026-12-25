@@ -1,11 +1,13 @@
 from decouple import config
 import json
+import logging
 from openai import OpenAI
 from dotenv import load_dotenv
 
 load_dotenv()
 
 HF_TOKEN = config("HF_TOKEN")
+logger = logging.getLogger(__name__)
 
 client = OpenAI(
     base_url="https://router.huggingface.co/v1",
@@ -34,7 +36,7 @@ Rules:
 - Caption must be short and descriptive
 - Tags must be single words
 - "tags" MUST be a JSON array, NOT a string
-- Do NOT wrap tags in quotes
+- Each tag must be a JSON string.
 - No extra text
 - No explanation
 """
@@ -61,12 +63,9 @@ Rules:
             "tags": _normalize_tags(result.get("tags", []))
         }
 
-    except Exception as e:
-        print("AI Service Error:", str(e))
-        return {
-            "caption": "Description unavailable",
-            "tags": []
-        }
+    except Exception:
+        logger.exception("Caption generation failed")
+        raise
 
 
 # -------------------------

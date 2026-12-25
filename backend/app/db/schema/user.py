@@ -1,4 +1,4 @@
-from pydantic import BaseModel, EmailStr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, field_validator
 from typing import Union
 import re
 
@@ -26,6 +26,8 @@ class UserInCreate(BaseModel):
         return value
 
 class UserOutput(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     first_name: str
     last_name: str

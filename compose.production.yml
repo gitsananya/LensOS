@@ -1,0 +1,90 @@
+name: lensos
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${DB_USER:?Set DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      POSTGRES_DB: ${DB_NAME:?Set DB_NAME}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  qdrant:
+    image: qdrant/qdrant:v1.15.1
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+  migrate:
+    image: ${LENSOS_IMAGE_PREFIX:?Set image prefix}-backend:${LENSOS_IMAGE_TAG:?Set image tag}
+    env_file: .env
+    environment: &backend_env
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      VECTOR_DB_URL: http://qdrant:6333
+    command: ["python", "-m", "app.utils.init_db"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+  api:
+    image: ${LENSOS_IMAGE_PREFIX:?Set image prefix}-backend:${LENSOS_IMAGE_TAG:?Set image tag}
+    env_file: .env
+    environment: *backend_env
+    volumes:
+      - model_cache:/home/lensos/.cache/huggingface
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health/ready', timeout=5)"]
+      interval: 15s
+      timeout: 8s
+      retries: 12
+      start_period: 120s
+    restart: unless-stopped
+  worker:
+    image: ${LENSOS_IMAGE_PREFIX:?Set image prefix}-backend:${LENSOS_IMAGE_TAG:?Set image tag}
+    env_file: .env
+    environment: *backend_env
+    volumes:
+      - model_cache:/home/lensos/.cache/huggingface
+    command: ["python", "worker_task.py"]
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+  frontend:
+    image: ${LENSOS_IMAGE_PREFIX:?Set image prefix}-frontend:${LENSOS_IMAGE_TAG:?Set image tag}
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  qdrant_data:
+  model_cache:

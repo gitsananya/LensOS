@@ -16,8 +16,10 @@ def create_image_embedding_collection():
             print("Image embedding collection already exists")
             return
 
-        client.delete_collection(collection_name=COLLECTION_NAME)
-        print("Recreated image embedding collection with CLIP dimension")
+        raise RuntimeError(
+            f"Collection {COLLECTION_NAME} has dimension {current_size}, expected "
+            f"{CLIP_VECTOR_SIZE}. Create a new collection and reindex explicitly."
+        )
 
     client.create_collection(
         collection_name=COLLECTION_NAME,

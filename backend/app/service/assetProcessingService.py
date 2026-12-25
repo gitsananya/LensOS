@@ -50,8 +50,6 @@ class AssetProcessingService:
             )
             caption = caption_payload["caption"]
             tags = caption_payload["tags"]
-            print("Generated caption:", caption)
-            print("Generated tags:", tags)
 
             intelligence_data = self._run_optional_stage(
                 report=report,

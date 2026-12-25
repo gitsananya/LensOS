@@ -6,8 +6,6 @@ function Lightbox({ images, index, setIndex, onClose, onDelete, onReprocess, isR
   const [cinematicAnalysis, setCinematicAnalysis] = useState(null);
   const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(false);
 
-  if (index === null) return null;
-
   const next = () => {
     setIndex((prev) => (prev + 1) % images.length);
   };
@@ -44,15 +42,16 @@ function Lightbox({ images, index, setIndex, onClose, onDelete, onReprocess, isR
   };
 
   useEffect(() => {
+    if (index === null || images.length === 0) return undefined;
     const handleKey = (e) => {
-      if (e.key === "ArrowRight") next();
-      if (e.key === "ArrowLeft") prev();
+      if (e.key === "ArrowRight") setIndex((value) => (value + 1) % images.length);
+      if (e.key === "ArrowLeft") setIndex((value) => (value === 0 ? images.length - 1 : value - 1));
       if (e.key === "Escape") onClose();
     };
 
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [index]);
+  }, [index, images.length, onClose, setIndex]);
 
   const image = images[index];
   const isReady = image?.status === "ready";
@@ -96,6 +95,8 @@ function Lightbox({ images, index, setIndex, onClose, onDelete, onReprocess, isR
     onDelete(image.id);
     onClose();
   };
+
+  if (index === null || !image) return null;
 
   return (
     <div className="fixed inset-0 bg-black flex flex-col z-50">

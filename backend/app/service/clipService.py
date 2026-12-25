@@ -18,6 +18,9 @@ def get_clip_components():
 
 
 def normalize_embedding(embedding: torch.Tensor) -> list[float]:
+    # Transformers versions return either a tensor or a pooled model output.
+    if not isinstance(embedding, torch.Tensor):
+        embedding = embedding.pooler_output
     normalized = torch.nn.functional.normalize(embedding, p=2, dim=-1)
     return normalized.squeeze(0).tolist()
 
@@ -30,7 +33,7 @@ def get_image_embedding(image_bytes: bytes) -> list[float]:
     with torch.no_grad():
         image_features = model.get_image_features(**inputs)
 
-    return normalize_embedding(image_features.pooler_output)
+    return normalize_embedding(image_features)
 
 
 def get_text_embedding(text: str) -> list[float]:
@@ -40,4 +43,4 @@ def get_text_embedding(text: str) -> list[float]:
     with torch.no_grad():
         text_features = model.get_text_features(**inputs)
 
-    return normalize_embedding(text_features.pooler_output)
+    return normalize_embedding(text_features)

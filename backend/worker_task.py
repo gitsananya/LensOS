@@ -57,4 +57,4 @@ def process_asset_job(asset_id: int, user_id: int, file_key: str):
 
 if __name__ == "__main__":
     worker = Worker([RQ_QUEUE_NAME], connection=redis_connection)
-    worker.work()
+    worker.work(with_scheduler=True)

@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import UploadFile, HTTPException
 from sqlalchemy.orm import Session
 from app.db.schema.asset import (
@@ -15,6 +17,8 @@ from app.service.assetProcessingService import AssetProcessingService
 from app.service.rankingService import RankingService
 from app.service.vectorService import VectorService
 
+logger = logging.getLogger(__name__)
+
 class AssetService: 
     def __init__(self, session: Session):
         self.__assetRepo = AssetRepository(session=session)
@@ -22,6 +26,7 @@ class AssetService:
 
     def upload_user_asset(self, user_id: int, file: UploadFile):
         asset = None
+        file_key = None
 
         try: 
             file_key = upload_file_to_s3(file=file, user_id=user_id)
@@ -32,9 +37,15 @@ class AssetService:
         except Exception as e:
             if asset:
                 self.__assetRepo.mark_asset_failed(asset_id=asset.id)
+            elif file_key:
+                try:
+                    delete_file_from_s3(file_key=file_key)
+                except Exception:
+                    logger.exception("Could not clean up upload %s", file_key)
+            logger.exception("Asset upload failed")
             raise HTTPException(
                 status_code=500,
-                detail=f"Failed to upload asset: {str(e)}",
+                detail="Failed to upload asset.",
             )
         
     def get_asset_for_user(self, user_id: int):
@@ -72,9 +83,10 @@ class AssetService:
         if asset.user_id != user_id:
             raise HTTPException(status_code=403, detail="Unauthorized to delete this asset")
         
+        self.__assetRepo.update_asset_status(asset=asset, status="deleting")
+        VectorService().delete_vector(asset_id=asset.id)
         delete_file_from_s3(file_key=asset.file_key)
         self.__assetRepo.delete_asset(asset=asset)
-        VectorService().delete_vector(asset_id=asset.id)
 
         return {"message": "Asset deleted successfully"}
 
@@ -231,11 +243,16 @@ class AssetService:
             asset_id=asset_id,
             user_id=user_id,
         )
-        enqueue_asset_reprocess(
-            asset_id=reset_asset.id,
-            user_id=user_id,
-            file_key=reset_asset.file_key,
-        )
+        try:
+            enqueue_asset_reprocess(
+                asset_id=reset_asset.id,
+                user_id=user_id,
+                file_key=reset_asset.file_key,
+            )
+        except Exception:
+            self.__assetRepo.mark_asset_failed(asset_id=reset_asset.id)
+            logger.exception("Could not enqueue asset reprocessing")
+            raise HTTPException(status_code=503, detail="Could not queue reprocessing.") from None
 
         return AssetReprocessResponse(
             asset_id=reset_asset.id,

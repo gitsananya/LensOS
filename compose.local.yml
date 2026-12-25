@@ -1,0 +1,17 @@
+services:
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
